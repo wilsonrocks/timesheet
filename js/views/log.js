@@ -128,7 +128,7 @@ export function render(el, ctx) {
     <form class="card entry-form" autocomplete="off">
       <h2>${draft.id ? 'Edit entry' : 'Add time'}</h2>
       <div class="fields">
-        <label><span>Date <span class="dow">${esc(dowLabel(draft.date))}</span></span>
+        <label class="date-field"><span class="date-label">Date <span class="dow">${esc(dowLabel(draft.date))}</span></span>
           <input type="date" name="date" value="${esc(draft.date)}" required></label>
         <label>Start <input type="time" name="start" value="${esc(draft.start)}" required></label>
         <label>End <input type="time" name="end" value="${esc(draft.end)}" required></label>

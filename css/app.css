@@ -106,8 +106,16 @@ input.narrow { width: 90px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 500; }
 label input, label select { color: var(--ink); font-size: 15px; font-weight: 400; }
 
-.fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.view-settings .fields { align-items: flex-end; }
 .dow { color: var(--accent); font-weight: 600; margin-left: 4px; }
+
+/* Fixed widths so the form doesn't shift as times or the weekday label change. */
+.entry-form input[type=time] { width: 140px; }
+.entry-form input[type=date] { width: 180px; }
+.entry-form input[name=breakMins] { width: 100px; }
+.entry-form .date-field { width: 180px; }
+.entry-form .date-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fields .grow { flex: 1 1 200px; }
 .form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
 .form-actions .draft-total { margin-right: auto; font-weight: 600; }
