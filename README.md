@@ -37,6 +37,8 @@ how far over or under you are each week, month and overall.
 Open copies of the app check for updates on load, when the tab regains focus, and hourly.
 When one is found, an "Update now" banner appears. Settings → About shows the running version.
 
+Coding agents: see `AGENTS.md` (also imported by `CLAUDE.md`).
+
 ## Developing
 
 ```sh
