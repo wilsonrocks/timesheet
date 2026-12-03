@@ -14,8 +14,8 @@ const filter = {
   from: null,
   to: null,
 };
-let draft = null;   // the add/edit form's values
-let lastDraftDate = null;
+let draft = null;     // the add/edit form's values
+let openDate = null;  // the day the form is open under; null = closed
 
 /** Used by the Summary view to jump to a month. */
 export function showMonth(date) {
@@ -54,15 +54,6 @@ function rangeLabel(ctx, r) {
   }
 }
 
-/** "Thursday" (or "Thursday · Christmas Day" for a bank holiday), shown beside the date field. */
-let dowNames = new Map();
-function dowLabel(date) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
-  const day = fmtDate(date, { weekday: 'long' });
-  const name = dowNames.get(date);
-  return name ? `${day} · ${name}` : day;
-}
-
 function newDraft(date) {
   const last = JSON.parse(localStorage.getItem('ts.lastTimes') || '{}');
   return { id: null, date, start: last.start || '', end: last.end || '', breakMins: last.breakMins ?? 0, note: '' };
@@ -71,8 +62,6 @@ function newDraft(date) {
 export function render(el, ctx) {
   const { model, data, today, fmt } = ctx;
   const range = currentRange(ctx);
-  dowNames = model.offNames;
-  if (!draft) draft = newDraft(lastDraftDate || today);
 
   const s = model.summarize(range, today);
   const balanceDate = minDate(range.to, today);
@@ -95,9 +84,10 @@ export function render(el, ctx) {
     ? [...eachDay(range.from, range.to)]
     : [...new Set([...byDay.keys(), ...[...model.off.keys()].filter((d) => d >= range.from && d <= range.to)])].sort();
   if (!showAll) days.reverse();
+  if (openDate && !days.includes(openDate)) openDate = null;
+  if (openDate && !draft) draft = newDraft(openDate);
 
   const navigable = ['week', 'month', 'year'].includes(filter.kind);
-  const draftMins = draft.start && draft.end && !validateEntry(draft) ? entryMinutes(draft) : null;
 
   el.innerHTML = `
     <section class="toolbar">
@@ -125,30 +115,34 @@ export function render(el, ctx) {
         balance == null ? `starts ${fmtDate(ctx.config.openingDate, { day: 'numeric', month: 'short', year: 'numeric' })}` : `as of ${fmtDate(balanceDate)}`)}
     </section>
 
-    <form class="card entry-form" autocomplete="off">
-      <h2>${draft.id ? 'Edit entry' : 'Add time'}</h2>
-      <div class="fields">
-        <label class="date-field"><span class="date-label">Date <span class="dow">${esc(dowLabel(draft.date))}</span></span>
-          <input type="date" name="date" value="${esc(draft.date)}" required></label>
-        <label>Start <input type="time" name="start" value="${esc(draft.start)}" required></label>
-        <label>End <input type="time" name="end" value="${esc(draft.end)}" required></label>
-        <label>Break (mins) <input type="number" name="breakMins" min="0" step="5" value="${esc(draft.breakMins)}"></label>
-        <label class="grow">Note <input type="text" name="note" value="${esc(draft.note)}" placeholder="optional"></label>
-      </div>
-      <div class="form-actions">
-        <span class="draft-total muted">${draftMins != null ? `= ${fmt(draftMins)}` : ''}</span>
-        <span class="form-error error" aria-live="polite"></span>
-        ${draft.id ? '<button type="button" class="link" data-cancel>Cancel</button>' : ''}
-        <button type="submit">${draft.id ? 'Save' : 'Add'}</button>
-      </div>
-    </form>
-
     <section class="days">
       ${days.length ? days.map((d) => dayHtml(ctx, d, byDay.get(d) || [], !showAll)).join('')
         : '<p class="muted empty">Nothing logged in this period.</p>'}
     </section>`;
 
   wire(el, ctx, range);
+}
+
+/** The add/edit form, shown inline under the day it's for. */
+function formHtml(ctx) {
+  const draftMins = draft.start && draft.end && !validateEntry(draft) ? entryMinutes(draft) : null;
+  return `
+    <form class="card entry-form" autocomplete="off">
+      <h2>${draft.id ? 'Edit entry' : 'Add time'}</h2>
+      <input type="hidden" name="date" value="${esc(draft.date)}">
+      <div class="fields">
+        <label>Start <input type="time" name="start" value="${esc(draft.start)}" required></label>
+        <label>End <input type="time" name="end" value="${esc(draft.end)}" required></label>
+        <label>Break (mins) <input type="number" name="breakMins" min="0" step="5" value="${esc(draft.breakMins)}"></label>
+        <label class="grow">Note <input type="text" name="note" value="${esc(draft.note)}" placeholder="optional"></label>
+      </div>
+      <div class="form-actions">
+        <span class="draft-total muted">${draftMins != null ? `= ${ctx.fmt(draftMins)}` : ''}</span>
+        <span class="form-error error" aria-live="polite"></span>
+        <button type="button" class="link" data-cancel>Cancel</button>
+        <button type="submit">${draft.id ? 'Save' : 'Add'}</button>
+      </div>
+    </form>`;
 }
 
 function dayHtml(ctx, date, entries, withYear) {
@@ -188,12 +182,20 @@ function dayHtml(ctx, date, entries, withYear) {
             <button type="button" class="link danger" data-del>Delete</button>
           </span>
         </div>`).join('')}
+      ${date === openDate ? formHtml(ctx) : ''}
     </div>`;
 }
 
 function wire(el, ctx, range) {
-  const form = el.querySelector('form');
-  const readForm = () => ({ ...draft, ...Object.fromEntries(new FormData(form)) });
+  const form = el.querySelector('form.entry-form');
+  const readForm = () => (form ? { ...draft, ...Object.fromEntries(new FormData(form)) } : draft);
+  const closeForm = () => { draft = null; openDate = null; };
+  const openForm = () => {
+    render(el, ctx);
+    const f = el.querySelector('form.entry-form');
+    f.querySelector('input[name=start]').focus({ preventScroll: true });
+    f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
 
   el.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
     filter.kind = b.dataset.kind;
@@ -222,38 +224,35 @@ function wire(el, ctx, range) {
     }
   });
 
-  // Live total and weekday while typing.
-  form.addEventListener('input', () => {
-    const d = readForm();
-    form.querySelector('.dow').textContent = dowLabel(d.date);
-    const out = form.querySelector('.draft-total');
-    out.textContent = d.start && d.end && !validateEntry(d) ? `= ${ctx.fmt(entryMinutes(d))}` : '';
-    form.querySelector('.form-error').textContent = '';
-  });
+  if (form) {
+    // Live total while typing.
+    form.addEventListener('input', () => {
+      const d = readForm();
+      const out = form.querySelector('.draft-total');
+      out.textContent = d.start && d.end && !validateEntry(d) ? `= ${ctx.fmt(entryMinutes(d))}` : '';
+      form.querySelector('.form-error').textContent = '';
+    });
 
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const d = readForm();
-    d.breakMins = d.breakMins === '' ? 0 : Number(d.breakMins);
-    const err = validateEntry(d);
-    if (err) { form.querySelector('.form-error').textContent = err; return; }
-    const overlap = ctx.data.entries.find((e) => e.date === d.date && e.id !== d.id
-      && parseHM(d.start) < parseHM(e.end) && parseHM(e.start) < parseHM(d.end));
-    if (overlap && !confirm(`This overlaps ${fmtTime(overlap.start)} – ${fmtTime(overlap.end)} on the same day. Save anyway?`)) return;
-    await saveEntry(d);
-    localStorage.setItem('ts.lastTimes', JSON.stringify({ start: d.start, end: d.end, breakMins: d.breakMins }));
-    ctx.toast(d.id ? 'Entry updated' : `Added ${ctx.fmt(entryMinutes(d))} on ${fmtDate(d.date)}`);
-    lastDraftDate = d.date;
-    // If the entry is outside the current view, jump to it so she can see it landed.
-    if (d.date < range.from || d.date > range.to) filter.anchor = d.date;
-    draft = { ...newDraft(d.date), start: '', end: '', breakMins: d.breakMins };
-    await ctx.refresh();
-  });
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const d = readForm();
+      d.breakMins = d.breakMins === '' ? 0 : Number(d.breakMins);
+      const err = validateEntry(d);
+      if (err) { form.querySelector('.form-error').textContent = err; return; }
+      const overlap = ctx.data.entries.find((e) => e.date === d.date && e.id !== d.id
+        && parseHM(d.start) < parseHM(e.end) && parseHM(e.start) < parseHM(d.end));
+      if (overlap && !confirm(`This overlaps ${fmtTime(overlap.start)} – ${fmtTime(overlap.end)} on the same day. Save anyway?`)) return;
+      await saveEntry(d);
+      localStorage.setItem('ts.lastTimes', JSON.stringify({ start: d.start, end: d.end, breakMins: d.breakMins }));
+      ctx.toast(d.id ? 'Entry updated' : `Added ${ctx.fmt(entryMinutes(d))} on ${fmtDate(d.date)}`);
+      closeForm();
+      await ctx.refresh();
+    });
 
-  el.querySelector('[data-cancel]')?.addEventListener('click', () => {
-    draft = newDraft(lastDraftDate || ctx.today);
-    render(el, ctx);
-  });
+    const cancel = () => { closeForm(); render(el, ctx); };
+    form.querySelector('[data-cancel]').addEventListener('click', cancel);
+    form.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cancel(); });
+  }
 
   el.querySelector('.days').addEventListener('click', async (ev) => {
     const btn = ev.target.closest('button');
@@ -262,19 +261,18 @@ function wire(el, ctx, range) {
     const id = Number(btn.closest('.entry')?.dataset.id);
     const entry = ctx.data.entries.find((e) => e.id === id);
     if (btn.hasAttribute('data-add')) {
-      // Keep any times already typed, unless the form was editing another entry.
-      draft = draft.id ? newDraft(date) : { ...readForm(), id: null, date };
-      render(el, ctx);
-      el.querySelector('input[name=start]').focus();
+      // Keep any times already typed, unless the form was editing an entry.
+      draft = !draft || draft.id ? newDraft(date) : { ...readForm(), id: null, date };
+      openDate = date;
+      openForm();
     } else if (btn.hasAttribute('data-edit') && entry) {
       draft = { ...entry };
-      render(el, ctx);
-      el.querySelector('form').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.querySelector('input[name=start]').focus({ preventScroll: true });
+      openDate = entry.date;
+      openForm();
     } else if (btn.hasAttribute('data-del') && entry) {
       if (!confirm(`Delete ${fmtTime(entry.start)} – ${fmtTime(entry.end)} on ${fmtDate(entry.date)}?`)) return;
       await deleteEntry(id);
-      if (draft?.id === id) draft = null;
+      if (draft?.id === id) closeForm();
       ctx.toast('Entry deleted');
       await ctx.refresh();
     }

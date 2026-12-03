@@ -6,7 +6,7 @@
 //
 // If you add a new file, add it to ASSETS too (tests/sw.test.js checks this).
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = `timesheet-${VERSION}`;
 
 const ASSETS = [

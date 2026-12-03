@@ -108,14 +108,10 @@ label input, label select { color: var(--ink); font-size: 15px; font-weight: 400
 
 .fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 .view-settings .fields { align-items: flex-end; }
-.dow { color: var(--accent); font-weight: 600; margin-left: 4px; }
 
-/* Fixed widths so the form doesn't shift as times or the weekday label change. */
+/* Fixed widths so the form doesn't shift as times change. */
 .entry-form input[type=time] { width: 140px; }
-.entry-form input[type=date] { width: 180px; }
 .entry-form input[name=breakMins] { width: 100px; }
-.entry-form .date-field { width: 180px; }
-.entry-form .date-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fields .grow { flex: 1 1 200px; }
 .form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
 .form-actions .draft-total { margin-right: auto; font-weight: 600; }
@@ -189,6 +185,7 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
 .entry .note { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry .actions { opacity: .6; }
 .entry:hover .actions, .entry .actions:focus-within { opacity: 1; }
+.day .entry-form { margin: 8px 0 6px; box-shadow: none; scroll-margin: 72px 0 12px; }
 
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; }
